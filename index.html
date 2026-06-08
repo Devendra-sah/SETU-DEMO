@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SETU — Disaster Response Platform | Lumbini Province | Hack4Safety 2083</title>
+  <meta name="description" content="SETU: Integrated disaster response and underwater search coordination platform for Lumbini Province, Nepal. Built for Hack4Safety 2083." />
+
+  <!-- Global Error Logger for UI Debugging -->
+  <script>
+    window.onerror = function(msg, url, line, col, error) {
+      const errDiv = document.createElement('div');
+      errDiv.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;background:#F9DEDC;border:2px solid #C0392B;color:#C0392B;padding:16px;z-index:99999;font-family:monospace;font-size:12px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.2);';
+      errDiv.innerHTML = `<strong>Runtime Error:</strong> ${msg}<br/><strong>URL:</strong> ${url}<br/><strong>Line:</strong> ${line}:${col}<br/><pre style="margin-top:8px;background:rgba(0,0,0,0.05);padding:8px;border-radius:4px;overflow-x:auto;">${error ? error.stack : ''}</pre>`;
+      document.body.appendChild(errDiv);
+      return false;
+    };
+    window.addEventListener('unhandledrejection', function(event) {
+      const msg = event.reason?.message || event.reason || 'Unhandled Promise Rejection';
+      const stack = event.reason?.stack || '';
+      const errDiv = document.createElement('div');
+      errDiv.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;background:#F9DEDC;border:2px solid #C0392B;color:#C0392B;padding:16px;z-index:99999;font-family:monospace;font-size:12px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.2);';
+      errDiv.innerHTML = `<strong>Promise Rejection:</strong> ${msg}<br/><pre style="margin-top:8px;background:rgba(0,0,0,0.05);padding:8px;border-radius:4px;overflow-x:auto;">${stack}</pre>`;
+      document.body.appendChild(errDiv);
+    });
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- React 18 UMD -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+  <!-- Babel Standalone (JSX transpiler) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Prop-Types (required by Recharts UMD) -->
+  <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+
+  <!-- Recharts UMD -->
+  <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+
+  <style>
+    /* ── Reset ───────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Design Tokens ──────────────────────────────────────────── */
+    :root {
+      --bg:            #F4F6F9;
+      --surface:       #FFFFFF;
+      --navy:          #1A3A5C;
+      --blue:          #0077B6;
+      --red:           #C0392B;
+      --amber:         #E67E22;
+      --green:         #1A7A4A;
+      --text-primary:  #1C1C2E;
+      --text-secondary:#5A6A7A;
+      --border:        #DDE3EA;
+      --navy-light:    #90B4CE;
+    }
+
+    /* ── Base ───────────────────────────────────────────────────── */
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    /* ── Scrollbar ──────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: var(--border); border-radius: 2px; }
+    ::-webkit-scrollbar-thumb { background: #B0BEC5; border-radius: 2px; }
+
+    /* ── Keyframes ──────────────────────────────────────────────── */
+    @keyframes livePulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50%       { transform: scale(1.4); opacity: 0.7; }
+    }
+
+    @keyframes flashHighlight {
+      0%   { background-color: transparent; }
+      20%  { background-color: #DDEEFF; }
+      100% { background-color: transparent; }
+    }
+
+    @keyframes incidentPulse {
+      0%, 100% { box-shadow: 0 0 0 0   rgba(192,57,43,0.4); }
+      50%       { box-shadow: 0 0 0 12px rgba(192,57,43,0);   }
+    }
+
+    /* ── Utility classes ────────────────────────────────────────── */
+    .flash-highlight { animation: flashHighlight 0.6s ease-out; }
+
+    .card {
+      background: var(--surface);
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      border: 1px solid var(--border);
+    }
+
+    .section-header {
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 700;
+      color: var(--navy);
+      font-size: 13px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      border-left: 2px solid var(--blue);
+      padding-left: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge {
+      border-radius: 100px;
+      padding: 2px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: 'IBM Plex Sans', sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      display: inline-block;
+      white-space: nowrap;
+    }
+    .badge-green { background: #D4EFE0; color: var(--green); }
+    .badge-amber { background: #FDF0E1; color: var(--amber); }
+    .badge-red   { background: #F9DEDC; color: var(--red);   }
+    .badge-blue  { background: #D6EAF8; color: var(--blue);  }
+    .badge-gray  { background: #ECEFF1; color: #607D8B;      }
+    .badge-navy  { background: #D6E4F0; color: var(--navy);  }
+
+    /* ── Buttons ────────────────────────────────────────────────── */
+    button {
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: none;
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }
+    button:hover  { filter: brightness(0.9); }
+    button:active { transform: scale(0.98); }
+
+    /* ── Inputs ─────────────────────────────────────────────────── */
+    input, select, textarea {
+      font-family: 'IBM Plex Sans', sans-serif;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: var(--text-primary);
+      background: var(--surface);
+      outline: none;
+      transition: border-color 0.15s;
+      width: 100%;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(0,119,182,0.12);
+    }
+
+    /* ── Leaflet map container ──────────────────────────────────── */
+    .map-container {
+      height: 380px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--navy);
+      position: relative;
+    }
+
+    /* ── Leaflet popup overrides ─────────────────────────────────── */
+    .leaflet-popup-content-wrapper {
+      padding: 0 !important;
+      border-radius: 8px !important;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15) !important;
+    }
+    .leaflet-popup-content {
+      margin: 0 !important;
+      width: auto !important;
+      min-width: 200px;
+    }
+
+    /* ── Scrollable panels ──────────────────────────────────────── */
+    .scroll-panel {
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #B0BEC5 var(--border);
+    }
+
+    /* ── Navbar ─────────────────────────────────────────────────── */
+    .navbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 56px;
+      background: var(--navy);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      z-index: 1000;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--navy-light);
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 0 16px;
+      height: 56px;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      letter-spacing: 0.2px;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .tab-btn:hover { filter: none; color: #FFFFFF; }
+    .tab-btn.active { color: #FFFFFF; border-bottom: 2px solid var(--blue); }
+
+    /* ── Footer ─────────────────────────────────────────────────── */
+    .footer {
+      background: var(--navy);
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      color: rgba(255,255,255,0.85);
+      font-size: 11px;
+      font-family: 'IBM Plex Sans', sans-serif;
+    }
+
+    /* ── Responsive ─────────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      .two-col > * { width: 100% !important; }
+      .two-col { flex-direction: column !important; }
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- Ordered JS loader to guarantee execution sequence under Babel Standalone -->
+<script>
+  (async () => {
+    const scripts = [
+      'js/icons.js',
+      'js/maps.js',
+      'js/warroom.js',
+      'js/drift.js',
+      'js/missing.js',
+      'js/app.js'
+    ];
+    for (const src of scripts) {
+      try {
+        const res = await fetch(src);
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        const code = await res.text();
+        const transpiled = Babel.transform(code, {
+          presets: ['react'],
+          filename: src
+        }).code;
+        const scriptEl = document.createElement('script');
+        // Wrap in IIFE to scope local declarations (like useState, useEffect) to prevent global redeclaration errors
+        scriptEl.text = `(() => {\n${transpiled}\n})();`;
+        document.body.appendChild(scriptEl);
+      } catch (err) {
+        console.error(`Error loading or transpiling ${src}:`, err);
+        // Display error on page for easier debugging
+        const errDiv = document.createElement('div');
+        errDiv.style.color = '#C0392B';
+        errDiv.style.padding = '20px';
+        errDiv.style.fontFamily = 'monospace';
+        errDiv.innerHTML = `<h3>Loader Error: Failed to compile ${src}</h3><pre>${err.toString()}</pre>`;
+        document.body.appendChild(errDiv);
+      }
+    }
+  })();
+</script>
+</body>
+</html>
